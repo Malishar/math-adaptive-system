@@ -194,6 +194,7 @@ Email --> SendMail
 Payment --> ProcessPayment
 
 @enduml
+```
 
 ### Описание ключевого сценария
 | Поле | Значение |
