@@ -1,0 +1,37 @@
+@startuml
+!include <C4/C4_Container>
+hide stereotype
+
+AddElementTag("focus", $bgColor="#0f766e", $borderColor="#115e59", $fontColor="#ffffff", $legendText="Детализируется в ЛР №3")
+
+title Диаграмма контейнеров (выделен контейнер Core API)
+
+Person(admin, "Супер-администратор", "Управляет системой")
+Person(tutor, "Репетитор", "Управляет обучением")
+Person(student, "Ученик (Premium / Free)", "Решает задачи")
+
+System_Boundary(math_system, "ИС адаптивного подбора заданий по математике") {
+    Container(web_spa, "Web SPA", "React 18 + TypeScript + KaTeX", "Клиентский интерфейс тренажёра")
+    Container(api_app, "Core API", "Python 3.12 / FastAPI", "Основная бизнес-логика: граф знаний, лестница сложности, подбор задач", $tags="focus")
+    Container(worker_app, "Analytics & Notification Worker", "Python 3.12 / Celery", "Фоновый расчёт статистики и отправка писем")
+    ContainerDb(db, "Database", "PostgreSQL 16", "Хранение пользователей, задач, графа тем и попыток")
+    ContainerDb(broker, "Message Broker & Cache", "Redis 7", "Очередь фоновых задач и кэш")
+}
+
+System_Ext(payment_sys, "Платёжный сервис (ЮKassa)", "Обработка платежей")
+System_Ext(mail_sys, "Почтовый сервис", "Доставка электронных писем")
+
+Rel(admin, web_spa, "Использует", "HTTPS")
+Rel(tutor, web_spa, "Использует", "HTTPS")
+Rel(student, web_spa, "Использует", "HTTPS")
+Rel(web_spa, api_app, "Вызывает REST API", "HTTPS / REST JSON")
+Rel(api_app, db, "Читает и записывает данные", "TCP / SQL")
+Rel(api_app, broker, "Публикует события", "TCP / RESP")
+Rel(worker_app, broker, "Читает задачи", "TCP / RESP")
+Rel(worker_app, db, "Обновляет аналитику", "TCP / SQL")
+Rel(api_app, payment_sys, "Создаёт платежи", "HTTPS / REST")
+Rel(payment_sys, api_app, "Уведомляет об оплате", "HTTPS / Webhooks")
+Rel(worker_app, mail_sys, "Отправляет письма", "SMTP / TLS")
+
+SHOW_LEGEND()
+@enduml

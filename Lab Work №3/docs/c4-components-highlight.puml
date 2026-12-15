@@ -1,0 +1,47 @@
+@startuml
+!include <C4/C4_Component>
+hide stereotype
+
+AddElementTag("focus", $bgColor="#0f766e", $borderColor="#115e59", $fontColor="#ffffff", $legendText="Реализуется в коде ЛР №3")
+
+title Диаграмма компонентов Core API (выделены компоненты сценария UC-08)
+
+Container(web_spa, "Web SPA", "React 18 + TypeScript", "Клиентское приложение")
+ContainerDb(db, "Database", "PostgreSQL 16", "Реляционная БД")
+ContainerDb(broker, "Message Broker & Cache", "Redis 7", "Брокер сообщений")
+System_Ext(payment_sys, "Платёжный сервис (ЮKassa)", "Внешний шлюз")
+
+Container_Boundary(api_app, "Core API (Python 3.12 / FastAPI)") {
+    Component(auth_ctrl, "AuthController", "FastAPI Router", "Аутентификация JWT [FR-01..FR-04]")
+    Component(task_ctrl, "TaskAndVariantController", "FastAPI Router", "Банк задач и варианты [FR-05..FR-07]")
+    Component(adaptive_ctrl, "AdaptiveController", "FastAPI Router", "Приём ответов и выдача следующей задачи [FR-08, FR-10]", $tags="focus")
+
+    Component(adaptive_svc, "AdaptiveSelectionService", "Python Service", "Оркестрация проверки ответа и подбора задания [FR-08, FR-10, FR-11]", $tags="focus")
+    Component(tutor_svc, "TutorManagementService", "Python Service", "Управление учениками и ДЗ [FR-12..FR-14]")
+    Component(graph_engine, "KnowledgeGraphEngine", "Domain Service", "Лестница сложности и интервалы SM-2 [FR-09..FR-11]", $tags="focus")
+
+    Component(task_repo, "TaskRepository", "SQLAlchemy Repository", "Доступ к банку задач и графу тем [FR-05, FR-09]", $tags="focus")
+    Component(attempt_repo, "UserAttemptRepository", "SQLAlchemy Repository", "Сохранение попыток и очереди повторений [FR-08, FR-11]", $tags="focus")
+    Component(event_pub, "EventPublisherAndBillingClient", "Celery / HTTPX", "Публикация событий и платежи")
+}
+
+Rel(web_spa, auth_ctrl, "Вход", "HTTPS")
+Rel(web_spa, task_ctrl, "Поиск задач", "HTTPS")
+Rel(web_spa, adaptive_ctrl, "Отправка ответа", "HTTPS / JSON")
+Rel(auth_ctrl, attempt_repo, "Проверка прав", "in-process")
+Rel(auth_ctrl, event_pub, "Письмо сброса", "in-process")
+Rel(task_ctrl, tutor_svc, "Управление ДЗ", "in-process")
+Rel(tutor_svc, task_repo, "Фильтрация задач", "in-process")
+Rel(tutor_svc, attempt_repo, "Привязка учеников", "in-process")
+Rel(adaptive_ctrl, adaptive_svc, "Передача ответа", "in-process")
+Rel(adaptive_svc, task_repo, "Загрузка задачи и тем", "in-process")
+Rel(adaptive_svc, graph_engine, "Расчёт следующей сложности", "in-process")
+Rel(adaptive_svc, attempt_repo, "Запись попытки и повтора", "in-process")
+Rel(adaptive_svc, event_pub, "Событие аналитики", "in-process")
+Rel(task_repo, db, "SQL запросы", "TCP / SQL")
+Rel(attempt_repo, db, "SQL запросы", "TCP / SQL")
+Rel(event_pub, broker, "События", "TCP / RESP")
+Rel(event_pub, payment_sys, "Платежи", "HTTPS")
+
+SHOW_LEGEND()
+@enduml

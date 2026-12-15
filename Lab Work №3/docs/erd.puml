@@ -1,0 +1,80 @@
+@startuml
+!theme plain
+hide circle
+skinparam linetype ortho
+
+title ER-диаграмма базы данных ИС адаптивного подбора заданий по математике (Crow's Foot)
+
+entity "users (Пользователи)" as users {
+  * **id** : UUID <<PK>>
+  --
+  * email : VARCHAR(255) <<UNIQUE, NOT NULL>>
+  * password_hash : VARCHAR(255) <<NOT NULL>>
+  * role : VARCHAR(20) <<NOT NULL>>
+  tutor_id : UUID <<FK, NULL>>
+  * created_at : TIMESTAMP <<NOT NULL>>
+}
+
+entity "topics (Темы графа знаний)" as topics {
+  * **id** : INT <<PK>>
+  --
+  * title : VARCHAR(200) <<UNIQUE, NOT NULL>>
+  * grade_level : INT <<NOT NULL>>
+  parent_topic_id : INT <<FK, NULL>>
+}
+
+entity "tasks (Банк заданий)" as tasks {
+  * **id** : UUID <<PK>>
+  --
+  * topic_id : INT <<FK, NOT NULL>>
+  * author_id : UUID <<FK, NOT NULL>>
+  * statement_latex : TEXT <<NOT NULL>>
+  * correct_answer : VARCHAR(100) <<NOT NULL>>
+  * solution_latex : TEXT <<NOT NULL>>
+  * difficulty : INT <<NOT NULL>>
+  * source : VARCHAR(50) <<NOT NULL>>
+  exam_number : INT <<NULL>>
+}
+
+entity "user_attempts (История попыток)" as attempts {
+  * **id** : UUID <<PK>>
+  --
+  * user_id : UUID <<FK, NOT NULL>>
+  * task_id : UUID <<FK, NOT NULL>>
+  * user_answer : VARCHAR(100) <<NOT NULL>>
+  * is_correct : BOOLEAN <<NOT NULL>>
+  * time_spent_sec : INT <<NOT NULL>>
+  * solved_at : TIMESTAMP <<NOT NULL>>
+}
+
+entity "review_queue (Интервальные повторения)" as reviews {
+  * **id** : UUID <<PK>>
+  --
+  * user_id : UUID <<FK, NOT NULL>>
+  * task_id : UUID <<FK, NOT NULL>>
+  * interval_days : INT <<NOT NULL>>
+  * next_review_date : DATE <<NOT NULL>>
+}
+
+entity "homework_assignments (Домашние задания)" as homeworks {
+  * **id** : UUID <<PK>>
+  --
+  * tutor_id : UUID <<FK, NOT NULL>>
+  * student_id : UUID <<FK, NOT NULL>>
+  * task_id : UUID <<FK, NOT NULL>>
+  * deadline : TIMESTAMP <<NOT NULL>>
+  * is_completed : BOOLEAN <<NOT NULL>>
+}
+
+' Связи в нотации Crow's Foot
+users ||--o{ users : "курирует (tutor_id)"
+users ||--o{ tasks : "создаёт (author_id)"
+topics ||--o{ topics : "пререквизит (parent_topic_id)"
+topics ||--|{ tasks : "содержит (1..*)"
+users ||--o{ attempts : "решает (0..*)"
+tasks ||--o{ attempts : "проверяется (0..*)"
+users ||--o{ reviews : "повторяет (0..*)"
+tasks ||--o{ reviews : "в очереди (0..*)"
+users ||--o{ homeworks : "назначает / получает"
+tasks ||--o{ homeworks : "включена в ДЗ"
+@enduml

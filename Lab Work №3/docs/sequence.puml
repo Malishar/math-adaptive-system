@@ -1,0 +1,82 @@
+@startuml
+autonumber
+title Диаграмма последовательности: UC-08 [FR-08] Адаптивный подбор задания при проверке ответа
+
+actor "Web SPA\n(Ученик)" as Client
+participant "AdaptiveController" as Ctrl
+participant "AdaptiveSelectionService" as Svc
+participant "KnowledgeGraphEngine" as Domain
+participant "TaskRepository" as TaskRepo
+participant "UserAttemptRepository" as AttRepo
+database "Database\n(PostgreSQL 16)" as DB
+
+Client ->> Ctrl: POST /api/v1/attempts/submit(user_id, task_id, answer, time_sec)
+activate Ctrl
+
+Ctrl ->> Svc: process_attempt_and_select_next(dto: SubmitAttemptDTO)
+activate Svc
+
+Svc ->> TaskRepo: get_task_with_topic(task_id: UUID)
+activate TaskRepo
+TaskRepo ->> DB: SELECT * FROM tasks JOIN topics WHERE id = task_id
+activate DB
+DB -->> TaskRepo: task_row, topic_row
+deactivate DB
+TaskRepo -->> Svc: task: Task
+deactivate TaskRepo
+
+Svc ->> Domain: check_answer(user_answer: str, correct_answer: str)
+activate Domain
+Domain -->> Svc: is_correct: bool
+deactivate Domain
+
+Svc ->> AttRepo: save_attempt(user_id, task_id, is_correct, time_sec)
+activate AttRepo
+AttRepo ->> DB: INSERT INTO user_attempts (...)
+activate DB
+DB -->> AttRepo: attempt_id
+deactivate DB
+AttRepo -->> Svc: saved_attempt: Attempt
+deactivate AttRepo
+
+alt Ответ верный (is_correct == True)
+    Svc ->> Domain: calculate_step_up(current_difficulty: int, topic_id: int)
+    activate Domain
+    Domain -->> Svc: target: SelectionTarget(topic_id, difficulty + 1)
+    deactivate Domain
+else Ответ неверный (is_correct == False)
+    Svc ->> AttRepo: schedule_spaced_repetition(user_id: UUID, task_id: UUID, interval_days=1)
+    activate AttRepo
+    AttRepo ->> DB: UPSERT INTO review_queue (...)
+    activate DB
+    DB -->> AttRepo: queue_record_id
+    deactivate DB
+    AttRepo -->> Svc: scheduled: bool
+    deactivate AttRepo
+
+    Svc ->> Domain: calculate_ladder_down(current_difficulty: int, topic: Topic)
+    activate Domain
+    Domain -->> Svc: target: SelectionTarget(parent_topic_id, max(1, difficulty - 2))
+    deactivate Domain
+end
+
+Svc ->> TaskRepo: find_next_adaptive_task(topic_id: int, max_difficulty: int, user_id: UUID)
+activate TaskRepo
+TaskRepo ->> DB: SELECT * FROM tasks WHERE topic_id = ... AND difficulty <= ...
+activate DB
+DB -->> TaskRepo: next_task_row | None
+deactivate DB
+TaskRepo -->> Svc: next_task: Optional[Task]
+deactivate TaskRepo
+
+alt Подходящее задание найдено (next_task != None)
+    Svc -->> Ctrl: AttemptResultDTO(is_correct, solution_latex, next_task)
+    Ctrl -->> Client: 200 OK (JSON: результат проверки + следующее задание)
+else Задания в выбранной ветке исчерпаны (next_task == None)
+    Svc -->> Ctrl: AttemptResultDTO(is_correct, solution_latex, next_task=None, topic_completed=True)
+    Ctrl -->> Client: 200 OK (JSON: результат проверки + уведомление об освоении темы)
+end
+
+deactivate Svc
+deactivate Ctrl
+@enduml
