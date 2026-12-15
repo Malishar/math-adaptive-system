@@ -40,7 +40,7 @@
 
 ### Диаграмма
 
-![System Context](./docs/c4/01-context.png)
+![System Context](./docs/c4/01.png)
 
 Исходный код диаграммы: [01-context.puml](./docs/c4/01-context.puml).
 
@@ -68,7 +68,7 @@
 
 ### Диаграмма
 
-![Containers](./docs/c4/02-containers.png)
+![Containers](./docs/c4/02.png)
 
 Исходный код диаграммы: [02-containers.puml](./docs/c4/02-containers.puml).
 
@@ -78,7 +78,7 @@
 |---|---|---|---|---|
 | Web SPA | Container: SPA | React 18 + TypeScript + KaTeX | Пользовательский интерфейс, отображение формул LaTeX, дашборды | FR-01…FR-18 |
 | Core API | Container: API | Python 3.12 / FastAPI | Основная бизнес-логика: RBAC, банк задач, граф знаний, подбор задач | FR-01…FR-10, FR-12…FR-17 |
-| Analytics & Notification Worker | Container: Worker | Python 3.12 / Celery | Фоновый расчёт статистики, планировщик повторений, отправка email | FR-04, FR-11, FR-12, FR-15, FR-18 |
+| Analytics & Notification Worker | Container: Worker | Python 3.12 / Celery | Фоновый расчёт статистики, планирование повторений, отправка email | FR-04, FR-11, FR-12, FR-15, FR-18 |
 | Database | Container: Database | PostgreSQL 16 | Постоянное хранение пользователей, задач, графа тем и попыток | FR-01…FR-18 |
 | Message Broker & Cache | Container: Broker/Cache | Redis 7 | Очередь фоновых событий для Worker и кэш графа знаний | FR-04, FR-09, FR-11, FR-15 |
 
@@ -94,7 +94,7 @@
 
 ### Диаграмма
 
-![Components Core API](./docs/c4/03-components-api.png)
+![Components Core API](./docs/c4/03.png)
 
 Исходный код диаграммы: [03-components-api.puml](./docs/c4/03-components-api.puml).
 
@@ -120,7 +120,7 @@
 
 ### Диаграмма
 
-![Components Worker](./docs/c4/04-components-worker.png)
+![Components Worker](./docs/c4/04.png)
 
 Исходный код диаграммы: [04-components-worker.puml](./docs/c4/04-components-worker.puml).
 
