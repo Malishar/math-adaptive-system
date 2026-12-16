@@ -3,78 +3,78 @@ autonumber
 title Диаграмма последовательности: UC-08 [FR-08] Адаптивный подбор задания при проверке ответа
 
 actor "Web SPA\n(Ученик)" as Client
-participant "AdaptiveController" as Ctrl
-participant "AdaptiveSelectionService" as Svc
-participant "KnowledgeGraphEngine" as Domain
-participant "TaskRepository" as TaskRepo
-participant "UserAttemptRepository" as AttRepo
+participant "AdaptiveController\n(API-контроллер)" as Ctrl
+participant "AdaptiveSelectionService\n(Служба подбора)" as Svc
+participant "KnowledgeGraphEngine\n(Граф знаний)" as Domain
+participant "TaskRepository\n(Хранилище задач)" as TaskRepo
+participant "UserAttemptRepository\n(Хранилище попыток)" as AttRepo
 database "Database\n(PostgreSQL 16)" as DB
 
-Client ->> Ctrl: POST /api/v1/attempts/submit(user_id, task_id, answer, time_sec)
+Client ->> Ctrl: Отправить ответ на задачу\n[POST /attempts/submit(userId, taskId, answer, timeSec)]
 activate Ctrl
 
-Ctrl ->> Svc: process_attempt_and_select_next(dto: SubmitAttemptDTO)
+Ctrl ->> Svc: Обработать попытку и подобрать следующую\n[process_attempt(dto)]
 activate Svc
 
-Svc ->> TaskRepo: get_task_with_topic(task_id: UUID)
+Svc ->> TaskRepo: Запросить задачу и её тему\n[get_task_with_topic(taskId)]
 activate TaskRepo
-TaskRepo ->> DB: SELECT * FROM tasks JOIN topics WHERE id = task_id
+TaskRepo ->> DB: Запрос задачи и темы из таблиц tasks, topics
 activate DB
-DB -->> TaskRepo: task_row, topic_row
+DB -->> TaskRepo: Данные задачи и темы
 deactivate DB
-TaskRepo -->> Svc: task: Task
+TaskRepo -->> Svc: Объект задачи (Task)
 deactivate TaskRepo
 
-Svc ->> Domain: check_answer(user_answer: str, correct_answer: str)
+Svc ->> Domain: Проверить ответ ученика\n[check_answer(userAnswer, correctAnswer)]
 activate Domain
-Domain -->> Svc: is_correct: bool
+Domain -->> Svc: Результат проверки (isCorrect)
 deactivate Domain
 
-Svc ->> AttRepo: save_attempt(user_id, task_id, is_correct, time_sec)
+Svc ->> AttRepo: Сохранить попытку в историю\n[save_attempt(userId, taskId, isCorrect, timeSec)]
 activate AttRepo
-AttRepo ->> DB: INSERT INTO user_attempts (...)
+AttRepo ->> DB: Вставка записи в таблицу user_attempts
 activate DB
-DB -->> AttRepo: attempt_id
+DB -->> AttRepo: Идентификатор попытки
 deactivate DB
-AttRepo -->> Svc: saved_attempt: Attempt
+AttRepo -->> Svc: Попытка сохранена
 deactivate AttRepo
 
-alt Ответ верный (is_correct == True)
-    Svc ->> Domain: calculate_step_up(current_difficulty: int, topic_id: int)
+alt Ответ верный (isCorrect == True)
+    Svc ->> Domain: Рассчитать повышение сложности\n[calculate_step_up(difficulty, topicId)]
     activate Domain
-    Domain -->> Svc: target: SelectionTarget(topic_id, difficulty + 1)
+    Domain -->> Svc: Цель: текущая тема, сложность + 1
     deactivate Domain
-else Ответ неверный (is_correct == False)
-    Svc ->> AttRepo: schedule_spaced_repetition(user_id: UUID, task_id: UUID, interval_days=1)
+else Ответ неверный (isCorrect == False)
+    Svc ->> AttRepo: Добавить задачу в очередь повторения\n[schedule_repetition(userId, taskId, days=1)]
     activate AttRepo
-    AttRepo ->> DB: UPSERT INTO review_queue (...)
+    AttRepo ->> DB: Обновление очереди в таблице review_queue
     activate DB
-    DB -->> AttRepo: queue_record_id
+    DB -->> AttRepo: Запись в очереди создана
     deactivate DB
-    AttRepo -->> Svc: scheduled: bool
+    AttRepo -->> Svc: Повторение запланировано
     deactivate AttRepo
 
-    Svc ->> Domain: calculate_ladder_down(current_difficulty: int, topic: Topic)
+    Svc ->> Domain: Спуститься по лестнице сложности\n[calculate_ladder_down(difficulty, topic)]
     activate Domain
-    Domain -->> Svc: target: SelectionTarget(parent_topic_id, max(1, difficulty - 2))
+    Domain -->> Svc: Цель: базовая тема-пререквизит, сложность - 2
     deactivate Domain
 end
 
-Svc ->> TaskRepo: find_next_adaptive_task(topic_id: int, max_difficulty: int, user_id: UUID)
+Svc ->> TaskRepo: Найти следующую подходящую задачу\n[find_next_task(topicId, maxDifficulty, userId)]
 activate TaskRepo
-TaskRepo ->> DB: SELECT * FROM tasks WHERE topic_id = ... AND difficulty <= ...
+TaskRepo ->> DB: Поиск нерешённой задачи нужной сложности
 activate DB
-DB -->> TaskRepo: next_task_row | None
+DB -->> TaskRepo: Найденная задача или пусто (None)
 deactivate DB
-TaskRepo -->> Svc: next_task: Optional[Task]
+TaskRepo -->> Svc: Следующая задача (nextTask)
 deactivate TaskRepo
 
-alt Подходящее задание найдено (next_task != None)
-    Svc -->> Ctrl: AttemptResultDTO(is_correct, solution_latex, next_task)
-    Ctrl -->> Client: 200 OK (JSON: результат проверки + следующее задание)
-else Задания в выбранной ветке исчерпаны (next_task == None)
-    Svc -->> Ctrl: AttemptResultDTO(is_correct, solution_latex, next_task=None, topic_completed=True)
-    Ctrl -->> Client: 200 OK (JSON: результат проверки + уведомление об освоении темы)
+alt Подходящая задача найдена
+    Svc -->> Ctrl: Результат проверки + новая задача (AttemptResultDTO)
+    Ctrl -->> Client: 200 OK (разбор решения и следующее задание)
+else Задачи в данной теме закончились
+    Svc -->> Ctrl: Результат проверки + флаг завершения темы
+    Ctrl -->> Client: 200 OK (разбор решения и сообщение об освоении темы)
 end
 
 deactivate Svc
